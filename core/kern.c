@@ -21,7 +21,7 @@ struct kern_once {
 kern_once *kern_onlyonce(kern_once *once, kern_job job, void *arg) {
     if(!job) {
         kernerr = KERN_INVALID_ARG;
-        return;
+        return NULL;
     }
 
     if(once) return once;
