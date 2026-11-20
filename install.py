@@ -59,9 +59,12 @@ def compile_library():
 
     print(f"=== Compiling '{LIB_NAME}' ({system}) ===")
 
+    obj_dest_dir = Path("obj")
+    obj_dest_dir.mkdir(parents=True, exist_ok=True)
+
     obj_files = []
     for c_file in c_files:
-        obj_file = c_file.with_suffix(".o" if system != "Windows" else ".obj")
+        obj_file = obj_dest_dir / c_file.with_suffix(".o" if system != "Windows" else ".obj").name
         obj_files.append(obj_file)
 
         if system == "Windows":
@@ -71,13 +74,16 @@ def compile_library():
 
         run_cmd(cmd)
 
+    lib_dest_dir = Path("lib")
+    lib_dest_dir.mkdir(parents=True, exist_ok=True)
+
     if system == "Darwin":
-        static_lib = f"lib{LIB_NAME}.a"
-        shared_lib = f"lib{LIB_NAME}.dylib"
+        static_lib =  f"lib{LIB_NAME}.a"
+        shared_lib =  f"lib{LIB_NAME}.dylib"
 
-        run_cmd(["ar", "rcs", static_lib] + [str(o) for o in obj_files])
+        run_cmd(["ar", "rcs", f"{lib_dest_dir / static_lib}"] + [str(o) for o in obj_files])
 
-        shared_cmd = ["cc", "-dynamiclib", "-current_version", "1.0", "-compatibility_version", "1.0", "-o", shared_lib] + [str(o) for o in obj_files] + LIBS
+        shared_cmd = [cc, "-dynamiclib", "-current_version", "1.0", "-compatibility_version", "1.0", "-o", f"{lib_dest_dir / shared_lib}"] + [str(o) for o in obj_files] + LIBS
 
         run_cmd(shared_cmd)
 
@@ -85,9 +91,9 @@ def compile_library():
         static_lib = f"lib{LIB_NAME}.a"
         shared_lib = f"lib{LIB_NAME}.so"
 
-        run_cmd(["ar", "rcs", static_lib] + [str(o) for o in obj_files])
+        run_cmd(["ar", "rcs", f"{lib_dest_dir / static_lib}"] + [str(o) for o in obj_files])
 
-        shared_cmd = ["cc", "-shared", "-o", shared_lib] + [str(o) for o in obj_files] + LIBS
+        shared_cmd = [cc, "-shared", "-o", f"{lib_dest_dir / shared_lib}"] + [str(o) for o in obj_files] + LIBS
 
         run_cmd(shared_cmd)
 
@@ -95,9 +101,9 @@ def compile_library():
         static_lib = f"{LIB_NAME}.lib"
         shared_lib = f"{LIB_NAME}.dll"
 
-        run_cmd(["lib", f"/OUT:{static_lib}"] + [str(o) for o in obj_files])
+        run_cmd(["lib", f"/OUT:{lib_dest_dir / static_lib}"] + [str(o) for o in obj_files])
 
-        link_cmd = ["link", "/DLL", f"/OUT:{shared_lib}"] + [str(o) for o in obj_files] + LIBS
+        link_cmd = ["link", "/DLL", f"/OUT:{lib_dest_dir / shared_lib}"] + [str(o) for o in obj_files] + LIBS
 
         run_cmd(link_cmd)
 
