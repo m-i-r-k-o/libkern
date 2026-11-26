@@ -40,7 +40,7 @@ enum {
  * 
  * @note Questa funzione e' pubblica solamente per l'utilizzo della macro @ref kernerr.
  * 
- * @warning E' Sconsigliato utilizzare questa funzione
+ * @warning E' sconsigliato e inutile utilizzare direttamente questa funzione
  */
 int *kern_get_error_ptr(void);
 

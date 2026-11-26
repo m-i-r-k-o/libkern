@@ -1,5 +1,4 @@
-#include "internal.h"
-
+#include "private.h"
 #include "kern/error.h"
 
 #include <string.h>

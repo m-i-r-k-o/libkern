@@ -1,3 +1,4 @@
+#define KERN_HANDLE_ONCE
 #include "kern/handle.h"
 
 #include "kern/error.h"
@@ -14,7 +15,7 @@ static BOOL CALLBACK once_wrapper_routine(PINIT_ONCE once, LPVOID ptr, LPVOID *c
     (void)(once);
     (void)(context);
 
-    once_wonce_wrapper_routine_args *args = ptr;
+    once_wrapper_routine_args *args = ptr;
     args->routine(args->arg);
 
     return TRUE;

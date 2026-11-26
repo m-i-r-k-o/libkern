@@ -1,4 +1,4 @@
-#include <kern/kern.h>
+#include <kern/once.h>
 
 #include <stdio.h>
 #include <stdlib.h>
@@ -17,6 +17,7 @@ void sort_table(void) {
 }
 
 const int *get_ptr_from_table(int num) {
+    // da impostare a NULL sempre
     static kern_once *once = NULL;
 
     // table is sorted only once

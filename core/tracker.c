@@ -1,7 +1,10 @@
-#include "internal.h"
+#include "private.h"
 
+#include "kern/job.h"
 #include "kern/error.h"
-#include "kern/kern.h"
+
+#define KERN_HANDLE_LOCK
+#define KERN_HANDLE_ONCE
 #include "kern/handle.h"
 
 typedef struct {

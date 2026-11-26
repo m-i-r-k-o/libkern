@@ -11,6 +11,7 @@ C_STD = ["-std=c99", "-pedantic"]
 OPTIMIZATION = []
 WARNINGS = ["-Wall", "-Wextra", "-Werror"]
 INCLUDE = ["-Iinclude"]
+EXCLUDE = []
 LIBS = []
 # ----------------------
 
@@ -53,6 +54,8 @@ def compile_library():
         sys.exit(1)
 
     c_files = list(src_dir.glob("*.c"))
+    c_files = [f for f in c_files if f.name not in EXCLUDE]
+
     if not c_files:
         print("[ERROR] No .c files found in core/.", file=sys.stderr)
         sys.exit(1)
@@ -138,37 +141,36 @@ def install(static_lib, shared_lib):
             rel_path = header.relative_to(src_include)
             dest_path = include_dir / rel_path
             dest_path.parent.mkdir(parents=True, exist_ok=True)
-            shutil.copy(header, dest_path)
+            shutil.copy2(header, dest_path)
             print(f"Installed header: {LIB_NAME}/{rel_path.as_posix()}")
 
+    src_static = Path("lib") / static_lib
+    src_shared = Path("lib") / shared_lib
+
     if system in ("Darwin", "Linux"):
-        if Path(static_lib).exists():
-            shutil.copy(static_lib, lib_dir / static_lib)
-            print(f"Installed static library: {static_lib}")
-        if Path(shared_lib).exists():
-            shutil.copy(shared_lib, lib_dir / shared_lib)
-            print(f"Installed shared library: {shared_lib}")
-            
+        if src_static.exists():
+            shutil.copy2(src_static, lib_dir / static_lib)
+            print(f"Installed static library: {src_static} -> {lib_dir / static_lib}")
+        if src_shared.exists():
+            shutil.copy2(src_shared, lib_dir / shared_lib)
+            print(f"Installed shared library: {src_shared} -> {lib_dir / shared_lib}")
     elif system == "Windows":
-        if Path(static_lib).exists():
-            shutil.copy(static_lib, lib_dir / static_lib)
-            print(f"Installed static/import library (.lib): {static_lib}")
-        if Path(shared_lib).exists():
-            shutil.copy(shared_lib, bin_dir / shared_lib)
-            print(f"Installed runtime DLL: {shared_lib}")
+        if src_static.exists():
+            shutil.copy2(src_static, lib_dir / static_lib)
+            print(f"Installed static/import library (.lib): {src_static} -> {lib_dir / static_lib}")
+        if src_shared.exists():
+            shutil.copy2(src_shared, bin_dir / shared_lib)
+            print(f"Installed runtime DLL: {src_shared} -> {bin_dir / shared_lib}")
 
     print("\nInstallation completed successfully.")
 
 def clean():
     print("Cleaning build artifacts...")
-    for ext in ("*.o", "*.obj", "*.a", "*.so", "*.dylib", "*.dll", "*.lib"):
-        for file in Path(".").rglob(ext):
-            if "core" in file.parts or file.name.startswith(LIB_NAME):
-                try:
-                    file.unlink()
-                    print(f"Removed: {file}")
-                except Exception as ex:
-                    print(ex)
+    for folder in ("obj", "lib"):
+        p = Path(folder)
+        if p.exists():
+            shutil.rmtree(p)
+            print(f"Removed directory: {p}")
 
 if __name__ == "__main__":
     if len(sys.argv) > 1 and sys.argv[1] == "clean":

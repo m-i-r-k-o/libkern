@@ -1,54 +1,16 @@
-#include "kern/kern.h"
-
+#include "kern/core.h"
 #include "kern/error.h"
-#include "kern/handle.h"
-
-#include "internal.h"
+#include "private.h"
 
 #include <stddef.h>
 #include <stdint.h>
 #include <stdlib.h>
 #include <string.h>
+#include <assert.h>
 
 #ifndef _WIN32
     #include <unistd.h>
 #endif
-
-struct kern_once {
-    kern_handle_once handle;
-};
-
-kern_once *kern_onlyonce(kern_once *once, kern_job job, void *arg) {
-    if(!job) {
-        kernerr = KERN_INVALID_ARG;
-        return NULL;
-    }
-
-    if(once) return once;
-
-    once = malloc(sizeof(kern_once));
-    if(!once) {
-        kernerr = KERN_OUT_OF_MEMORY;
-        return NULL;
-    }
-
-    int err = kern_handle_once_execute(&once->handle, job, arg);
-   
-    if(err) {
-        kernerr = err;
-        free(once);
-        return NULL;
-    }
-
-    err = atexit_track_pointer(once, free);
-    if(err) {
-        kernerr = err;
-        free(once);
-        return NULL;
-    }
-
-    return once;
-}
 
 struct kern_local {
     kern_handle_key key;
@@ -57,14 +19,9 @@ struct kern_local {
 };
 
 typedef struct {
-    kern_local *local;
+    struct kern_local *local;
     int err;
 } local_once_args;
-
-typedef struct {
-    kern_local *local;
-    void *attr;
-} local_specific;
 
 static void KERN_HANDLE_KEY_FN local_free(void *ptr) {
     local_specific *ls = ptr;
@@ -87,8 +44,8 @@ static inline void local_init(void *ptr) {
     args->err = kern_handle_key_init(&args->local->key, local_free);
 }
 
-void *kern_specific(kern_local **localp, size_t size, kern_job init, kern_job relase) {
-    if(!localp || size == 0) {
+void *kern_specific(kern_local local, size_t size, kern_job init, kern_job relase) {
+    if(!local || size == 0) {
         kernerr = KERN_INVALID_ARG;
         return NULL;
     }
@@ -109,7 +66,7 @@ void *kern_specific(kern_local **localp, size_t size, kern_job init, kern_job re
 
     local_once_args args = {local, KERN_OK};
     int once_err = kern_handle_once_execute(&local->once, local_init, &args);
-   
+
     if(once_err) kernerr = once_err;
     else if(args.err) kernerr = args.err;
 
@@ -159,53 +116,6 @@ void *kern_specific(kern_local **localp, size_t size, kern_job init, kern_job re
     return ls->attr;
 }
 
-struct kern_shared {
-    kern_handle_once once;
-    void *ptr;
-    
-};
-
-struct kern_thread {
-    kern_handle_thread handle;
-    kern_job job;
-    void *arg;
-};
-
-static kern_handle_thread_ret KERN_HANDLE_THREAD_FN thread_runner(void *ptr) {
-    kern_thread *thread = ptr;
-    thread->job(thread->arg);
-    return KERN_HANDLE_THREAD_EXIT;
-}
-
-kern_thread *kern_throutine(kern_job job, void *arg) {
-    if(!job) {
-        kernerr = KERN_INVALID_ARG;
-        return NULL;
-    }
-
-    kern_thread *thread = malloc(sizeof(kern_thread));
-    if(!thread) {
-        kernerr = KERN_OUT_OF_MEMORY;
-        return NULL;
-    }
-
-    thread->job = job;
-    thread->arg = arg;
-
-    int err = kern_handle_thread_create(&thread->handle, thread_runner, thread);
-    if(err) {
-        kernerr = err;
-        return NULL;
-    }
-
-    return thread;
-}
-
-void kern_join(kern_thread *thread) {
-    kern_handle_thread_join(&thread->handle);
-    free(thread);
-}
-
 struct kern_team {
     kern_handle_thread *threads;
     size_t count;
@@ -221,6 +131,9 @@ typedef struct {
     int err;
 } thread_info;
 
+/**
+ * @brief Chiave TLS (Thread-Local Storage) personale per ogni thread contenente le sue informazioni
+ */
 static kern_handle_key thread_info_key;
 
 static void init_thread_info(void *arg) {
@@ -262,7 +175,6 @@ kern_team *kern_parallel(size_t count, kern_job job, void *arg) {
 
     if(once_err) kernerr = once_err;
     if(init_err) kernerr = init_err;
-    
     if(init_err || once_err) return NULL;
 
     kern_team *team = malloc(sizeof(kern_team));
@@ -280,7 +192,7 @@ kern_team *kern_parallel(size_t count, kern_job job, void *arg) {
 
     team->count = count;
 
-    int event_err = kern_handle_event_init(&team->event); 
+    int event_err = kern_handle_event_init(&team->event);
     if(event_err) {
         kernerr = event_err;
         free(team->threads);
@@ -347,26 +259,6 @@ void kern_syncronize(kern_team *team) {
     free(team);
 }
 
-size_t kern_getnum(void) {
-    thread_info *info = kern_handle_key_getspecific(&thread_info_key);
-    if(!info) return 0;
-    return info->id;
-}
-
-void kern_wait(void) {
-    thread_info *info = kern_handle_key_getspecific(&thread_info_key);
-    if(!info) {
-        kernerr = KERN_USELESS_WAIT;
-        return;
-    }
-
-    kern_handle_event_wait(&info->team->event, &info->team->lock);
-}
-
-void kern_exit(void) {
-    kern_handle_thread_exit();
-}
-
 static void count_cores(void *arg) {
     size_t *count = arg;
 #ifdef _WIN32
@@ -404,11 +296,11 @@ typedef struct {
 static thread_unit thread_pool = {0};
 
 static void accept_request(void *arg) {
-    (void)(arg);
+    (void)arg;
 
     while(1) {
         queue_item item;
-        
+
         kern_handle_lock_enter(&thread_pool.lock);
 
         while(job_queue_length(&thread_pool.queue) == 0) {
@@ -471,7 +363,7 @@ void kern_close(void) {
     for(size_t n = 0; n < thread_pool.threads->count; n++) {
         queue_item item = {accept_request, NULL};
         int err = queue_put_job(&thread_pool.queue, &item);
-        
+
         if(err) {
             kernerr = err;
             kern_handle_lock_leave(&thread_pool.lock);

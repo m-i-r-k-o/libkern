@@ -1,7 +1,7 @@
-#ifndef INTERNAL_H
-#define INTERNAL_H
+#ifndef PRIVATE_H
+#define PRIVATE_H
 
-#include "kern/kern.h"
+#include "kern/job.h"
 
 #include <stddef.h>
 #include <stdlib.h>
@@ -21,7 +21,7 @@
  * 
  * @warning Se la funzione restituisce un errore di memoria, il blocco di lock viene rilasciato ma lo stato del registro potrebbe non aver acquisito la nuova voce
  */
-int atexit_track_pointer(void *ptr, kern_job free);
+// int atexit_track_pointer(void *ptr, kern_job free);
 
 /** @brief Rappresenta un singolo lavoro (job) da eseguire all'interno della coda */
 typedef struct {
